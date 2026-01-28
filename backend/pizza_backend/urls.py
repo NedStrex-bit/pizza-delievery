@@ -1,0 +1,44 @@
+from django.contrib import admin
+from django.http import HttpResponse
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from apps.menu.views import MenuItemViewSet
+from apps.orders.views import (
+    OrderCreateView,
+    OrderDetailView,
+    MeOrdersView,
+    OperatorOrdersListView,
+    OperatorOrderStatusUpdateView,
+)
+from apps.users import views as user_views
+from apps.catalog.views import CategoryViewSet, ProductViewSet
+from apps.cart.views import CartView, CartItemCreateView, CartItemUpdateDeleteView, ApplyPromocodeView
+
+router = DefaultRouter()
+router.register(r"menu-items", MenuItemViewSet, basename="menu-item")
+router.register(r"categories", CategoryViewSet, basename="category")
+router.register(r"products", ProductViewSet, basename="product")
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/health/", lambda request: HttpResponse("ok")),
+    path("api/auth/register", user_views.RegisterView.as_view(), name="auth-register"),
+    path("api/auth/login", user_views.LoginView.as_view(), name="auth-login"),
+    path("api/auth/refresh", user_views.RefreshView.as_view(), name="auth-refresh"),
+    path("api/me", user_views.MeView.as_view(), name="me"),
+    path("api/me/addresses", user_views.AddressListCreateView.as_view(), name="address-list"),
+    path("api/me/addresses/<int:pk>", user_views.AddressDetailView.as_view(), name="address-detail"),
+    path("api/orders", OrderCreateView.as_view(), name="order-create"),
+    path("api/orders/<int:pk>", OrderDetailView.as_view(), name="order-detail"),
+    path("api/me/orders", MeOrdersView.as_view(), name="me-orders"),
+    path("api/admin/orders", OperatorOrdersListView.as_view(), name="admin-orders"),
+    path("api/admin/orders/<int:pk>/status", OperatorOrderStatusUpdateView.as_view(), name="admin-order-status"),
+    path("api/cart", CartView.as_view(), name="cart"),
+    path("api/cart/items", CartItemCreateView.as_view(), name="cart-item-create"),
+    path("api/cart/items/<int:pk>", CartItemUpdateDeleteView.as_view(), name="cart-item-detail"),
+    path("api/cart/apply-promocode", ApplyPromocodeView.as_view(), name="cart-apply-promocode"),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    path("api/", include(router.urls)),
+]

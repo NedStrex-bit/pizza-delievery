@@ -1,0 +1,74 @@
+from django.conf import settings
+from django.db import models
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        NEW = "NEW", "New"
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        COOKING = "COOKING", "Cooking"
+        ON_THE_WAY = "ON_THE_WAY", "On the way"
+        DELIVERED = "DELIVERED", "Delivered"
+        CANCELED = "CANCELED", "Canceled"
+
+    class DeliveryType(models.TextChoices):
+        DELIVERY = "delivery", "Delivery"
+        PICKUP = "pickup", "Pickup"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="orders",
+    )
+    contact_name = models.CharField(max_length=120)
+    contact_phone = models.CharField(max_length=32, blank=True)
+    contact_email = models.EmailField(blank=True)
+    delivery_type = models.CharField(max_length=20, choices=DeliveryType.choices)
+    address_snapshot = models.JSONField(default=dict, blank=True)
+    comment = models.TextField(blank=True)
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Order #{self.pk}"
+
+    def set_status(self, status: str, comment: str = "") -> None:
+        if status not in dict(self.Status.choices):
+            raise ValueError("Invalid status")
+        if self.status == status:
+            return
+        self.status = status
+        self.save(update_fields=["status"])
+        OrderStatusHistory.objects.create(order=self, status=status, comment=comment)
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    product_name_snapshot = models.CharField(max_length=150)
+    variant_label_snapshot = models.CharField(max_length=150)
+    base_price_snapshot = models.DecimalField(max_digits=8, decimal_places=2)
+    toppings_snapshot = models.JSONField(default=list, blank=True)
+    quantity = models.PositiveIntegerField()
+    line_total = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self) -> str:
+        return f"{self.product_name_snapshot} x {self.quantity}"
+
+
+class OrderStatusHistory(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="status_history")
+    status = models.CharField(max_length=20, choices=Order.Status.choices)
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

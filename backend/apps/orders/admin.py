@@ -18,7 +18,7 @@ class OrderItemInline(admin.TabularInline):
 class OrderStatusInline(admin.TabularInline):
     model = OrderStatusHistory
     extra = 0
-    readonly_fields = ("status", "comment", "created_at")
+    readonly_fields = ("status", "comment", "changed_by", "created_at")
 
 
 @admin.register(Order)
@@ -31,7 +31,7 @@ class OrderAdmin(admin.ModelAdmin):
 
     def _bulk_set_status(self, request, queryset, status):
         for order in queryset:
-            order.set_status(status, comment=f"Changed by {request.user}")
+            order.set_status(status, comment=f"Changed by {request.user}", actor=request.user)
 
     def mark_confirmed(self, request, queryset):
         self._bulk_set_status(request, queryset, Order.Status.CONFIRMED)

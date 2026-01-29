@@ -31,12 +31,20 @@ services:
     depends_on:
       - backend
 
+  admin:
+    build: ./admin
+    env_file:
+      - .env
+    depends_on:
+      - backend
+
   nginx:
     build: ./infra/nginx
     ports:
       - "80:80"
     depends_on:
       - frontend
+      - admin
       - backend
     volumes:
       - backend_static:/var/www/static

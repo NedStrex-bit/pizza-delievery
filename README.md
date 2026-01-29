@@ -19,12 +19,21 @@ docker compose up --build
 - UI: http://localhost
 - API health: http://localhost/api/health
 - API docs (Swagger): http://localhost/api/docs/
+- Админка Django: http://localhost/django-admin/
+- Admin SPA: http://localhost/admin/
 
 ## Продакшен настройки
 - `DJANGO_SETTINGS_MODULE=pizza_backend.settings.prod`
 - Укажите `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `CORS_ALLOWED_ORIGINS`
 - Включите `DJANGO_SECURE_SSL_REDIRECT=1`, `DJANGO_CSRF_COOKIE_SECURE=1`, `DJANGO_SESSION_COOKIE_SECURE=1`
 - Статика/медиа обслуживаются nginx контейнером через volumes
+
+## Admin SPA
+- Запуск (prod через nginx): `docker compose up --build`
+- Вход: `/admin` (JWT логин через `/api/admin/auth/login`)
+- .env (admin): `VITE_API_BASE=/api`
+- Роли доступа: operator/manager/admin
+- Прямые ссылки работают: например `http://localhost/admin/orders` (SPA fallback)
 
 ## CI
 - GitHub Actions запускает backend тесты на push/PR (см. `.github/workflows/ci.yml`).

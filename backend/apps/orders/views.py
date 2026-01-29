@@ -1,12 +1,21 @@
 from decimal import Decimal
+from django.db.models import Q
 from rest_framework import generics, permissions, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.cart.services import get_or_create_cart, calculate_cart_totals
 from apps.catalog.models import Topping
 from apps.orders.models import Order, OrderItem, OrderStatusHistory
-from apps.orders.serializers import OrderSerializer, OrderCreateSerializer, OrderStatusUpdateSerializer
+from apps.orders.serializers import (
+    OrderSerializer,
+    OrderCreateSerializer,
+    OrderStatusUpdateSerializer,
+    AdminOrderListSerializer,
+    AdminOrderDetailSerializer,
+)
+from apps.orders.realtime import stream_orders_events, authenticate_admin_token, publish_event
 
 
 class IsOperatorOrAdmin(permissions.BasePermission):
@@ -16,7 +25,7 @@ class IsOperatorOrAdmin(permissions.BasePermission):
             return False
         if user.is_staff:
             return True
-        return getattr(user, "role", None) in {"operator", "admin"}
+        return getattr(user, "role", None) in {"operator", "manager", "admin"}
 
 
 class OrderCreateView(APIView):
@@ -77,9 +86,19 @@ class OrderCreateView(APIView):
             )
 
         OrderItem.objects.bulk_create(order_items)
-        OrderStatusHistory.objects.create(order=order, status=Order.Status.NEW, comment="Order created")
+        OrderStatusHistory.objects.create(
+            order=order,
+            status=Order.Status.NEW,
+            comment="Order created",
+            changed_by=request.user if request.user.is_authenticated else None,
+        )
 
         cart.items.all().delete()
+
+        publish_event(
+            "order_created",
+            {"id": order.id, "status": order.status, "updated_at": order.updated_at.isoformat()},
+        )
 
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
@@ -92,7 +111,7 @@ class OrderDetailView(generics.RetrieveAPIView):
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
-        if user.is_authenticated and (user.is_staff or getattr(user, "role", None) in {"operator", "admin"}):
+        if user.is_authenticated and (user.is_staff or getattr(user, "role", None) in {"operator", "manager", "admin"}):
             return queryset
         if user.is_authenticated:
             return queryset.filter(user=user)
@@ -105,21 +124,39 @@ class MeOrdersView(generics.ListAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_authenticated and (user.is_staff or getattr(user, "role", None) in {"operator", "admin"}):
+        if user.is_authenticated and (user.is_staff or getattr(user, "role", None) in {"operator", "manager", "admin"}):
             return Order.objects.prefetch_related("items", "status_history")
         return Order.objects.filter(user=user).prefetch_related("items", "status_history")
 
 
+class OperatorOrdersPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+
+
 class OperatorOrdersListView(generics.ListAPIView):
-    serializer_class = OrderSerializer
+    serializer_class = AdminOrderListSerializer
     permission_classes = [IsOperatorOrAdmin]
+    pagination_class = OperatorOrdersPagination
 
     def get_queryset(self):
         queryset = Order.objects.prefetch_related("items", "status_history")
         status_filter = self.request.query_params.get("status")
         if status_filter:
             queryset = queryset.filter(status=status_filter)
+        query = self.request.query_params.get("q")
+        if query:
+            filters = Q(contact_phone__icontains=query) | Q(contact_name__icontains=query)
+            if query.isdigit():
+                filters |= Q(id=int(query))
+            queryset = queryset.filter(filters)
         return queryset
+
+
+class OperatorOrderDetailView(generics.RetrieveAPIView):
+    serializer_class = AdminOrderDetailSerializer
+    permission_classes = [IsOperatorOrAdmin]
+    queryset = Order.objects.prefetch_related("items", "status_history")
 
 
 class OperatorOrderStatusUpdateView(generics.GenericAPIView):
@@ -131,5 +168,22 @@ class OperatorOrderStatusUpdateView(generics.GenericAPIView):
         order = self.get_object()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        order.set_status(serializer.validated_data["status"], serializer.validated_data.get("comment", ""))
-        return Response(OrderSerializer(order).data)
+        order.set_status(
+            serializer.validated_data["status"],
+            serializer.validated_data.get("comment", ""),
+            actor=request.user,
+        )
+        return Response(AdminOrderDetailSerializer(order).data)
+
+
+class OperatorOrdersStreamView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        token = request.query_params.get("token")
+        if not token:
+            return Response({"detail": "Token required"}, status=status.HTTP_401_UNAUTHORIZED)
+        user = authenticate_admin_token(token)
+        if not user or (not user.is_staff and user.role not in {"operator", "manager", "admin"}):
+            return Response({"detail": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+        return stream_orders_events(token)

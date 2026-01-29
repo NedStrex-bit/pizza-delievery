@@ -9,10 +9,19 @@ from apps.orders.views import (
     OrderDetailView,
     MeOrdersView,
     OperatorOrdersListView,
+    OperatorOrderDetailView,
     OperatorOrderStatusUpdateView,
+    OperatorOrdersStreamView,
 )
 from apps.users import views as user_views
 from apps.catalog.views import CategoryViewSet, ProductViewSet
+from apps.catalog.admin_views import (
+    CategoryAdminViewSet,
+    ProductAdminViewSet,
+    VariantAdminViewSet,
+    ToppingAdminViewSet,
+)
+from apps.marketing.views import PromoCodeViewSet, DeliverySettingsView
 from apps.cart.views import CartView, CartItemCreateView, CartItemUpdateDeleteView, ApplyPromocodeView
 
 router = DefaultRouter()
@@ -20,12 +29,23 @@ router.register(r"menu-items", MenuItemViewSet, basename="menu-item")
 router.register(r"categories", CategoryViewSet, basename="category")
 router.register(r"products", ProductViewSet, basename="product")
 
+admin_router = DefaultRouter()
+admin_router.register(r"admin/categories", CategoryAdminViewSet, basename="admin-category")
+admin_router.register(r"admin/products", ProductAdminViewSet, basename="admin-product")
+admin_router.register(r"admin/variants", VariantAdminViewSet, basename="admin-variant")
+admin_router.register(r"admin/toppings", ToppingAdminViewSet, basename="admin-topping")
+admin_router.register(r"admin/promocodes", PromoCodeViewSet, basename="admin-promocode")
+
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path("django-admin/", admin.site.urls),
     path("api/health/", lambda request: HttpResponse("ok")),
     path("api/auth/register", user_views.RegisterView.as_view(), name="auth-register"),
     path("api/auth/login", user_views.LoginView.as_view(), name="auth-login"),
     path("api/auth/refresh", user_views.RefreshView.as_view(), name="auth-refresh"),
+    path("api/admin/auth/login", user_views.AdminLoginView.as_view(), name="admin-auth-login"),
+    path("api/admin/auth/refresh", user_views.AdminRefreshView.as_view(), name="admin-auth-refresh"),
+    path("api/admin/staff", user_views.StaffListCreateView.as_view(), name="admin-staff"),
+    path("api/admin/staff/<int:pk>", user_views.StaffDetailView.as_view(), name="admin-staff-detail"),
     path("api/me", user_views.MeView.as_view(), name="me"),
     path("api/me/addresses", user_views.AddressListCreateView.as_view(), name="address-list"),
     path("api/me/addresses/<int:pk>", user_views.AddressDetailView.as_view(), name="address-detail"),
@@ -33,7 +53,10 @@ urlpatterns = [
     path("api/orders/<int:pk>", OrderDetailView.as_view(), name="order-detail"),
     path("api/me/orders", MeOrdersView.as_view(), name="me-orders"),
     path("api/admin/orders", OperatorOrdersListView.as_view(), name="admin-orders"),
+    path("api/admin/orders/<int:pk>", OperatorOrderDetailView.as_view(), name="admin-order-detail"),
     path("api/admin/orders/<int:pk>/status", OperatorOrderStatusUpdateView.as_view(), name="admin-order-status"),
+    path("api/admin/orders/stream", OperatorOrdersStreamView.as_view(), name="admin-orders-stream"),
+    path("api/admin/settings/delivery", DeliverySettingsView.as_view(), name="admin-delivery-settings"),
     path("api/cart", CartView.as_view(), name="cart"),
     path("api/cart/items", CartItemCreateView.as_view(), name="cart-item-create"),
     path("api/cart/items/<int:pk>", CartItemUpdateDeleteView.as_view(), name="cart-item-detail"),
@@ -41,4 +64,5 @@ urlpatterns = [
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path("api/", include(router.urls)),
+    path("api/", include(admin_router.urls)),
 ]

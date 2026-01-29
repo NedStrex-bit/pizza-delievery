@@ -9,7 +9,12 @@ from apps.users.serializers import (
     LoginSerializer,
     UserSerializer,
     AddressSerializer,
+    StaffUserSerializer,
+    StaffCreateSerializer,
+    StaffUpdateSerializer,
 )
+from apps.users.permissions import IsAdminUserRole
+from apps.users.models import User
 
 
 class RegisterView(generics.CreateAPIView):
@@ -72,3 +77,53 @@ class AddressDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 class RefreshView(TokenRefreshView):
     permission_classes = [permissions.AllowAny]
+
+
+class AdminLoginView(generics.GenericAPIView):
+    serializer_class = LoginSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data["user"]
+        if user.role not in {"operator", "manager", "admin"} and not user.is_staff:
+            return Response({"detail": "Forbidden"}, status=403)
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+                "user": {"id": user.id, "email": user.email, "role": user.role},
+            }
+        )
+
+
+class AdminRefreshView(TokenRefreshView):
+    permission_classes = [permissions.AllowAny]
+
+
+class StaffListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsAdminUserRole]
+
+    def get_queryset(self):
+        return User.objects.exclude(role=User.Role.CLIENT).order_by("-created_at")
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return StaffCreateSerializer
+        return StaffUserSerializer
+
+
+class StaffDetailView(generics.RetrieveUpdateAPIView):
+    permission_classes = [IsAdminUserRole]
+    http_method_names = ["get", "patch"]
+    serializer_class = StaffUpdateSerializer
+
+    def get_queryset(self):
+        return User.objects.exclude(role=User.Role.CLIENT)
+
+    def get_serializer_class(self):
+        if self.request.method == "GET":
+            return StaffUserSerializer
+        return StaffUpdateSerializer

@@ -23,6 +23,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
         CLIENT = "client", "Client"
         OPERATOR = "operator", "Operator"
+        MANAGER = "manager", "Manager"
         ADMIN = "admin", "Admin"
 
     email = models.EmailField(unique=True)

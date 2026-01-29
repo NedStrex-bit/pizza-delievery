@@ -6,6 +6,7 @@ class Category(models.Model):
     slug = models.SlugField(max_length=120, unique=True)
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["sort_order", "name"]
@@ -22,6 +23,7 @@ class Product(models.Model):
     image = models.ImageField(upload_to="products", blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]
@@ -49,6 +51,7 @@ class ProductVariant(models.Model):
     weight = models.PositiveIntegerField(help_text="grams")
     calories = models.PositiveIntegerField(help_text="kcal")
     is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["product", "size", "dough"]
@@ -62,6 +65,7 @@ class Topping(models.Model):
     slug = models.SlugField(max_length=120, unique=True)
     price = models.DecimalField(max_digits=7, decimal_places=2)
     is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]

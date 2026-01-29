@@ -34,6 +34,7 @@ class Order(models.Model):
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -41,14 +42,20 @@ class Order(models.Model):
     def __str__(self) -> str:
         return f"Order #{self.pk}"
 
-    def set_status(self, status: str, comment: str = "") -> None:
+    def set_status(self, status: str, comment: str = "", actor=None) -> None:
         if status not in dict(self.Status.choices):
             raise ValueError("Invalid status")
         if self.status == status:
             return
         self.status = status
-        self.save(update_fields=["status"])
-        OrderStatusHistory.objects.create(order=self, status=status, comment=comment)
+        self.save(update_fields=["status", "updated_at"])
+        OrderStatusHistory.objects.create(order=self, status=status, comment=comment, changed_by=actor)
+        from apps.orders.realtime import publish_event
+
+        publish_event(
+            "order_updated",
+            {"id": self.id, "status": self.status, "updated_at": self.updated_at.isoformat()},
+        )
 
 
 class OrderItem(models.Model):
@@ -68,6 +75,13 @@ class OrderStatusHistory(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="status_history")
     status = models.CharField(max_length=20, choices=Order.Status.choices)
     comment = models.TextField(blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="order_status_changes",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

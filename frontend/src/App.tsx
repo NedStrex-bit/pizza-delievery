@@ -103,7 +103,11 @@ function MenuPage() {
         <div className="grid cards">
         {products?.map((product) => (
           <div key={product.id} className="card product-card">
-            <div className="product-image">{product.name.slice(0, 1)}</div>
+            {product.image ? (
+              <img className="product-image" src={product.image} alt={product.name} />
+            ) : (
+              <div className="product-image">{product.name.slice(0, 1)}</div>
+            )}
             <span className="badge">новинка</span>
             <h3>{product.name}</h3>
             <p>{product.description || "Классика дня"}</p>
@@ -175,6 +179,9 @@ function ProductPage() {
         ← Назад
       </button>
       <h2>{data.name}</h2>
+      {data.image ? (
+        <img className="product-hero-image" src={data.image} alt={data.name} />
+      ) : null}
       <p>{data.description}</p>
 
       <section>
@@ -311,6 +318,11 @@ function CartPage() {
         </div>
         {promoMutation.isError && <p>Ошибка: {promoMutation.error?.message}</p>}
         {data.message && <p>{data.message}</p>}
+        {data.items.length > 0 && (
+          <Link className="pill" to="/checkout">
+            Оформить заказ
+          </Link>
+        )}
       </div>
     </div>
   );

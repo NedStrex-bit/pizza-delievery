@@ -24,6 +24,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         CLIENT = "client", "Client"
         OPERATOR = "operator", "Operator"
         MANAGER = "manager", "Manager"
+        COURIER = "courier", "Courier"
         ADMIN = "admin", "Admin"
 
     email = models.EmailField(unique=True)

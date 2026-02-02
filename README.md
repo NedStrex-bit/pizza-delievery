@@ -1,4 +1,4 @@
-# Pizza Delivery (как Dodo)
+# Pizza Delivery 
 
 Стек: Django + DRF + PostgreSQL + Redis + JWT + drf-spectacular, React + TypeScript + React Router + React Query, Docker Compose, nginx.
 
@@ -21,6 +21,7 @@ docker compose up --build
 - API docs (Swagger): http://localhost/api/docs/
 - Админка Django: http://localhost/django-admin/
 - Admin SPA: http://localhost/admin/
+- Courier SPA: http://localhost/courier/
 
 ## Продакшен настройки
 - `DJANGO_SETTINGS_MODULE=pizza_backend.settings.prod`
@@ -34,6 +35,11 @@ docker compose up --build
 - .env (admin): `VITE_API_BASE=/api`
 - Роли доступа: operator/manager/admin
 - Прямые ссылки работают: например `http://localhost/admin/orders` (SPA fallback)
+
+## Courier SPA
+- Запуск (prod через nginx): `docker compose up --build`
+- Вход: `/courier/login` (JWT логин через `/api/courier/auth/login`)
+- .env (courier): `VITE_API_BASE=/api`
 
 ## CI
 - GitHub Actions запускает backend тесты на push/PR (см. `.github/workflows/ci.yml`).

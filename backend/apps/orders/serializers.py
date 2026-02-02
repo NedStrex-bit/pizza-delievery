@@ -45,6 +45,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "contact_phone",
             "contact_email",
             "delivery_type",
+            "payment_method",
             "address_snapshot",
             "comment",
             "subtotal",
@@ -63,6 +64,7 @@ class OrderCreateSerializer(serializers.Serializer):
     contact_phone = serializers.CharField(max_length=32, required=False, allow_blank=True)
     contact_email = serializers.EmailField(required=False, allow_blank=True)
     delivery_type = serializers.ChoiceField(choices=Order.DeliveryType.choices)
+    payment_method = serializers.ChoiceField(choices=Order.PaymentMethod.choices, required=False)
     address_snapshot = serializers.JSONField(required=False, default=dict)
     comment = serializers.CharField(allow_blank=True, required=False)
 
@@ -85,6 +87,7 @@ class AdminOrderListSerializer(serializers.ModelSerializer):
             "created_at",
             "total",
             "delivery_type",
+            "payment_method",
             "contact_name",
             "contact_phone",
             "address_short",
@@ -118,6 +121,7 @@ class AdminOrderDetailSerializer(serializers.ModelSerializer):
             "discount",
             "delivery_fee",
             "delivery_type",
+            "payment_method",
             "contact_name",
             "contact_phone",
             "comment",
@@ -167,3 +171,77 @@ class AdminOrderDetailSerializer(serializers.ModelSerializer):
             Order.Status.CANCELED: [],
         }
         return transitions.get(obj.status, [])
+
+
+class CourierOrderListSerializer(serializers.ModelSerializer):
+    address_short = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = [
+            "id",
+            "status",
+            "created_at",
+            "total",
+            "delivery_type",
+            "payment_method",
+            "contact_name",
+            "contact_phone",
+            "address_short",
+        ]
+
+    def get_address_short(self, obj: Order) -> str:
+        address = obj.address_snapshot or {}
+        parts = [address.get("city"), address.get("street"), address.get("house")]
+        return ", ".join([part for part in parts if part])
+
+
+class CourierOrderDetailSerializer(serializers.ModelSerializer):
+    address_full = serializers.SerializerMethodField()
+    items = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = [
+            "id",
+            "status",
+            "created_at",
+            "total",
+            "subtotal",
+            "discount",
+            "delivery_fee",
+            "delivery_type",
+            "payment_method",
+            "contact_name",
+            "contact_phone",
+            "comment",
+            "address_full",
+            "items",
+        ]
+
+    def get_address_full(self, obj: Order) -> str:
+        address = obj.address_snapshot or {}
+        parts = [
+            address.get("city"),
+            address.get("street"),
+            address.get("house"),
+            address.get("apartment"),
+            address.get("entrance"),
+            address.get("floor"),
+        ]
+        return ", ".join([part for part in parts if part])
+
+    def get_items(self, obj: Order):
+        items = obj.items.all()
+        return [
+            {
+                "id": item.id,
+                "name": item.product_name_snapshot,
+                "variant_label": item.variant_label_snapshot,
+                "qty": item.quantity,
+                "base_price": str(item.base_price_snapshot),
+                "toppings": item.toppings_snapshot,
+                "line_total": str(item.line_total),
+            }
+            for item in items
+        ]

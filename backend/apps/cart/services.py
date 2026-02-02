@@ -1,9 +1,11 @@
 from decimal import Decimal
 from typing import Iterable, Tuple
 from django.db import transaction
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 from apps.cart.models import Cart, CartItem
 from apps.catalog.models import ProductVariant, Topping
+from apps.marketing.models import PromoCode
 
 
 def normalize_toppings(toppings: Iterable[int]) -> Tuple[int, ...]:
@@ -39,6 +41,22 @@ def calculate_cart_totals(cart: Cart):
         toppings_total += item_toppings_total * item.quantity
 
     discount = Decimal("0.00")
+    promo = cart.promocode
+    if promo and promo.is_active:
+        if promo.expires_at and promo.expires_at < timezone.now():
+            promo = None
+        elif promo.min_sum and (subtotal + toppings_total) < promo.min_sum:
+            promo = None
+
+    if promo:
+        base_amount = subtotal + toppings_total
+        if promo.type == PromoCode.Type.PERCENT:
+            discount = (base_amount * promo.value / Decimal("100.00")).quantize(Decimal("0.01"))
+        elif promo.type == PromoCode.Type.FIXED:
+            discount = min(promo.value, base_amount)
+        elif promo.type == PromoCode.Type.FREE_DELIVERY:
+            discount = Decimal("0.00")
+
     total = subtotal + toppings_total - discount
     return subtotal, toppings_total, discount, total
 
@@ -70,4 +88,7 @@ def add_item(cart: Cart, variant_id: int, qty: int, toppings: Iterable[int]):
 def merge_carts(user_cart: Cart, guest_cart: Cart):
     for item in guest_cart.items.all():
         add_item(user_cart, item.variant_id, item.quantity, item.toppings)
+    if not user_cart.promocode and guest_cart.promocode:
+        user_cart.promocode = guest_cart.promocode
+        user_cart.save(update_fields=["promocode"])
     guest_cart.delete()

@@ -7,9 +7,17 @@ class Order(models.Model):
         NEW = "NEW", "New"
         CONFIRMED = "CONFIRMED", "Confirmed"
         COOKING = "COOKING", "Cooking"
+        AVAILABLE_FOR_COURIER = "AVAILABLE_FOR_COURIER", "Available for courier"
+        ASSIGNED = "ASSIGNED", "Assigned"
+        PICKED_UP = "PICKED_UP", "Picked up"
         ON_THE_WAY = "ON_THE_WAY", "On the way"
         DELIVERED = "DELIVERED", "Delivered"
         CANCELED = "CANCELED", "Canceled"
+        FAILED = "FAILED", "Failed"
+
+    class PaymentMethod(models.TextChoices):
+        ONLINE_CARD = "ONLINE_CARD", "Online card"
+        CARD_ON_DELIVERY = "CARD_ON_DELIVERY", "Card on delivery"
 
     class DeliveryType(models.TextChoices):
         DELIVERY = "delivery", "Delivery"
@@ -22,17 +30,25 @@ class Order(models.Model):
         blank=True,
         related_name="orders",
     )
+    courier = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_orders",
+    )
     contact_name = models.CharField(max_length=120)
     contact_phone = models.CharField(max_length=32, blank=True)
     contact_email = models.EmailField(blank=True)
     delivery_type = models.CharField(max_length=20, choices=DeliveryType.choices)
+    payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.ONLINE_CARD)
     address_snapshot = models.JSONField(default=dict, blank=True)
     comment = models.TextField(blank=True)
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+    status = models.CharField(max_length=32, choices=Status.choices, default=Status.NEW)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -73,7 +89,7 @@ class OrderItem(models.Model):
 
 class OrderStatusHistory(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="status_history")
-    status = models.CharField(max_length=20, choices=Order.Status.choices)
+    status = models.CharField(max_length=32, choices=Order.Status.choices)
     comment = models.TextField(blank=True)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

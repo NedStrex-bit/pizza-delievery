@@ -12,6 +12,11 @@ from apps.orders.views import (
     OperatorOrderDetailView,
     OperatorOrderStatusUpdateView,
     OperatorOrdersStreamView,
+    CourierOrdersAvailableView,
+    CourierOrdersMineView,
+    CourierOrderDetailView,
+    CourierOrderClaimView,
+    CourierOrderStatusUpdateView,
 )
 from apps.users import views as user_views
 from apps.catalog.views import CategoryViewSet, ProductViewSet
@@ -44,6 +49,8 @@ urlpatterns = [
     path("api/auth/refresh", user_views.RefreshView.as_view(), name="auth-refresh"),
     path("api/admin/auth/login", user_views.AdminLoginView.as_view(), name="admin-auth-login"),
     path("api/admin/auth/refresh", user_views.AdminRefreshView.as_view(), name="admin-auth-refresh"),
+    path("api/courier/auth/login", user_views.CourierLoginView.as_view(), name="courier-auth-login"),
+    path("api/courier/auth/refresh", user_views.CourierRefreshView.as_view(), name="courier-auth-refresh"),
     path("api/admin/staff", user_views.StaffListCreateView.as_view(), name="admin-staff"),
     path("api/admin/staff/<int:pk>", user_views.StaffDetailView.as_view(), name="admin-staff-detail"),
     path("api/me", user_views.MeView.as_view(), name="me"),
@@ -56,6 +63,11 @@ urlpatterns = [
     path("api/admin/orders/<int:pk>", OperatorOrderDetailView.as_view(), name="admin-order-detail"),
     path("api/admin/orders/<int:pk>/status", OperatorOrderStatusUpdateView.as_view(), name="admin-order-status"),
     path("api/admin/orders/stream", OperatorOrdersStreamView.as_view(), name="admin-orders-stream"),
+    path("api/courier/orders", CourierOrdersAvailableView.as_view(), name="courier-orders"),
+    path("api/courier/orders/mine", CourierOrdersMineView.as_view(), name="courier-orders-mine"),
+    path("api/courier/orders/<int:pk>", CourierOrderDetailView.as_view(), name="courier-order-detail"),
+    path("api/courier/orders/<int:pk>/claim", CourierOrderClaimView.as_view(), name="courier-order-claim"),
+    path("api/courier/orders/<int:pk>/status", CourierOrderStatusUpdateView.as_view(), name="courier-order-status"),
     path("api/admin/settings/delivery", DeliverySettingsView.as_view(), name="admin-delivery-settings"),
     path("api/cart", CartView.as_view(), name="cart"),
     path("api/cart/items", CartItemCreateView.as_view(), name="cart-item-create"),

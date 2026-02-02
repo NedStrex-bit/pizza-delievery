@@ -103,6 +103,30 @@ class AdminRefreshView(TokenRefreshView):
     permission_classes = [permissions.AllowAny]
 
 
+class CourierLoginView(generics.GenericAPIView):
+    serializer_class = LoginSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data["user"]
+        if user.role != "courier":
+            return Response({"detail": "Forbidden"}, status=403)
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+                "user": {"id": user.id, "email": user.email, "role": user.role},
+            }
+        )
+
+
+class CourierRefreshView(TokenRefreshView):
+    permission_classes = [permissions.AllowAny]
+
+
 class StaffListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsAdminUserRole]
 

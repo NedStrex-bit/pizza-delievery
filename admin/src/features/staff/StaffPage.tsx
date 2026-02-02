@@ -28,12 +28,13 @@ import { useStaffList } from "./hooks";
 const roleOptions: Array<{ value: StaffRole; label: string }> = [
   { value: "operator", label: "Operator" },
   { value: "manager", label: "Manager" },
+  { value: "courier", label: "Courier" },
   { value: "admin", label: "Admin" }
 ];
 
 const schema = z.object({
   email: z.string().email(),
-  role: z.enum(["operator", "manager", "admin"]),
+  role: z.enum(["operator", "manager", "courier", "admin"]),
   is_active: z.boolean(),
   password: z.string().min(6).optional().or(z.literal(""))
 });

@@ -13,6 +13,13 @@ class Cart(models.Model):
         related_name="carts",
     )
     token = models.CharField(max_length=64, blank=True, db_index=True)
+    promocode = models.ForeignKey(
+        "marketing.PromoCode",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="carts",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:

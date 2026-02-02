@@ -69,8 +69,8 @@ class StaffCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "temp_password"]
 
     def validate_role(self, value):
-        if value not in {User.Role.OPERATOR, User.Role.MANAGER, User.Role.ADMIN}:
-            raise serializers.ValidationError("Role must be operator, manager, or admin.")
+        if value not in {User.Role.OPERATOR, User.Role.MANAGER, User.Role.COURIER, User.Role.ADMIN}:
+            raise serializers.ValidationError("Role must be operator, manager, courier, or admin.")
         return value
 
     def create(self, validated_data):
@@ -98,8 +98,8 @@ class StaffUpdateSerializer(serializers.ModelSerializer):
         fields = ["role", "is_active"]
 
     def validate_role(self, value):
-        if value not in {User.Role.OPERATOR, User.Role.MANAGER, User.Role.ADMIN}:
-            raise serializers.ValidationError("Role must be operator, manager, or admin.")
+        if value not in {User.Role.OPERATOR, User.Role.MANAGER, User.Role.COURIER, User.Role.ADMIN}:
+            raise serializers.ValidationError("Role must be operator, manager, courier, or admin.")
         return value
 
     def update(self, instance, validated_data):

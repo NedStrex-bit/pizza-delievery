@@ -5,6 +5,8 @@ from rest_framework.views import APIView
 from apps.cart.models import Cart, CartItem
 from apps.cart.serializers import CartSerializer, AddCartItemSerializer, UpdateCartItemSerializer, CartItemSerializer
 from apps.cart.services import get_or_create_cart, calculate_cart_totals, add_item
+from apps.marketing.models import PromoCode
+from django.utils import timezone
 
 
 CART_COOKIE_NAME = "cart_token"
@@ -118,8 +120,26 @@ class ApplyPromocodeView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
+        code = str(request.data.get("code", "")).strip().upper()
+        if not code:
+            return Response({"detail": "Введите промокод"}, status=status.HTTP_400_BAD_REQUEST)
+
         token = request.COOKIES.get(CART_COOKIE_NAME)
         cart, created = get_or_create_cart(request.user, token)
+
+        promocode = PromoCode.objects.filter(code=code, is_active=True).first()
+        if not promocode:
+            return Response({"detail": "Промокод не найден или не активен"}, status=status.HTTP_400_BAD_REQUEST)
+        if promocode.expires_at and promocode.expires_at < timezone.now():
+            return Response({"detail": "Промокод истёк"}, status=status.HTTP_400_BAD_REQUEST)
+
+        subtotal, toppings_total, _, _ = calculate_cart_totals(cart)
+        if promocode.min_sum and (subtotal + toppings_total) < promocode.min_sum:
+            return Response({"detail": "Сумма корзины ниже минимальной"}, status=status.HTTP_400_BAD_REQUEST)
+
+        cart.promocode = promocode
+        cart.save(update_fields=["promocode"])
+
         subtotal, toppings_total, discount, total = calculate_cart_totals(cart)
         data = CartSerializer(cart).data
         data.update(
@@ -128,7 +148,7 @@ class ApplyPromocodeView(APIView):
                 "toppings_total": f"{toppings_total:.2f}",
                 "discount": f"{discount:.2f}",
                 "total": f"{total:.2f}",
-                "message": "Promo codes are not implemented yet",
+                "message": f"Промокод {promocode.code} применён",
             }
         )
         response = Response(data)

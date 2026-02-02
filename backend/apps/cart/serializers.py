@@ -35,10 +35,11 @@ class CartSerializer(serializers.ModelSerializer):
     toppings_total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     discount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    promocode = serializers.CharField(source="promocode.code", read_only=True)
 
     class Meta:
         model = Cart
-        fields = ["id", "items", "subtotal", "toppings_total", "discount", "total"]
+        fields = ["id", "items", "subtotal", "toppings_total", "discount", "total", "promocode"]
 
 
 class AddCartItemSerializer(serializers.Serializer):

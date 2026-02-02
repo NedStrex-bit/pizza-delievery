@@ -155,7 +155,10 @@ export async function fetchProduct(id: string): Promise<ProductDetail> {
 }
 
 export async function fetchCart(): Promise<CartResponse> {
-  const response = await fetch(`${API_BASE}/cart`, { credentials: "include" });
+  const response = await fetch(`${API_BASE}/cart`, {
+    credentials: "include",
+    headers: { ...getAuthHeaders() }
+  });
   if (!response.ok) {
     throw new Error("Не удалось загрузить корзину");
   }
@@ -166,7 +169,7 @@ export async function addCartItem(payload: { variant_id: number; qty: number; to
   const response = await fetch(`${API_BASE}/cart/items`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
     body: JSON.stringify(payload)
   });
   if (!response.ok) {
@@ -181,7 +184,7 @@ export async function updateCartItem(id: number, qty: number): Promise<CartRespo
   const response = await fetch(`${API_BASE}/cart/items/${id}`, {
     method: "PATCH",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
     body: JSON.stringify({ qty })
   });
   if (!response.ok) {
@@ -195,7 +198,8 @@ export async function updateCartItem(id: number, qty: number): Promise<CartRespo
 export async function deleteCartItem(id: number): Promise<CartResponse> {
   const response = await fetch(`${API_BASE}/cart/items/${id}`, {
     method: "DELETE",
-    credentials: "include"
+    credentials: "include",
+    headers: { ...getAuthHeaders() }
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
@@ -209,7 +213,7 @@ export async function applyPromocode(code: string): Promise<CartResponse> {
   const response = await fetch(`${API_BASE}/cart/apply-promocode`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
     body: JSON.stringify({ code })
   });
   if (!response.ok) {

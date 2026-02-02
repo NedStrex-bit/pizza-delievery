@@ -8,7 +8,7 @@ npm install
 npm run dev
 ```
 
-Admin доступен по адресу: http://localhost:5174/admin
+Admin доступен по адресу: http://localhost/admin
 
 ## Auth endpoints
 Ожидаемые эндпоинты:

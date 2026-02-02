@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Route, Routes, Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Route, Routes, Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addCartItem,
@@ -23,18 +23,24 @@ import {
 } from "./api";
 
 function MenuPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const categoryParam = searchParams.get("category") || undefined;
   const { data: categories, isLoading: isCategoriesLoading } = useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories
   });
-  const [activeCategory, setActiveCategory] = useState<string | undefined>();
+  const [activeCategory, setActiveCategory] = useState<string | undefined>(categoryParam);
   const initialCategory = categories?.[0]?.slug;
   const isAuthenticated = Boolean(localStorage.getItem("access_token"));
   const { data: products, isLoading: isProductsLoading, error } = useQuery({
     queryKey: ["products", activeCategory],
-    queryFn: () => fetchProducts(activeCategory || initialCategory),
+    queryFn: () => fetchProducts(activeCategory || categoryParam || initialCategory),
     enabled: !isCategoriesLoading
   });
+
+  useEffect(() => {
+    setActiveCategory(categoryParam);
+  }, [categoryParam]);
 
   if (isCategoriesLoading || isProductsLoading) {
     return <p>Загружаем меню...</p>;
@@ -42,6 +48,18 @@ function MenuPage() {
   if (error) {
     return <p>Не удалось получить меню.</p>;
   }
+
+  const placeholderStyle = (seed: string | number) => {
+    const str = String(seed);
+    let hash = 0;
+    for (let i = 0; i < str.length; i += 1) {
+      hash = (hash * 31 + str.charCodeAt(i)) % 360;
+    }
+    const hue = hash;
+    return {
+      background: `linear-gradient(135deg, hsl(${hue} 60% 70%), hsl(${(hue + 40) % 360} 65% 55%))`
+    } as React.CSSProperties;
+  };
 
   return (
     <div className="menu-page">
@@ -57,47 +75,34 @@ function MenuPage() {
       <section className="section">
         <h2>Часто заказывают</h2>
         <div className="featured-grid">
-          <div className="featured-card">
+          <Link className="featured-card" to="/?category=pizzas">
             <div className="thumb">🍕</div>
             <div>
-              <strong>Пепперони фреш</strong>
+              <strong>Пепперони</strong>
               <div className="muted">от 279 ₽</div>
             </div>
-          </div>
-          <div className="featured-card">
+          </Link>
+          <Link className="featured-card" to="/?category=combo">
             <div className="thumb">🍕🍕</div>
             <div>
-              <strong>3 пиццы 30 см</strong>
+              <strong>Комбо 3 средних пиццы</strong>
               <div className="muted">
                 <span className="old">1 699 ₽</span> 1 399 ₽
               </div>
             </div>
-          </div>
-          <div className="featured-card">
-            <div className="thumb">🥫</div>
+          </Link>
+          <Link className="featured-card" to="/?category=drinks">
+            <div className="thumb">🥤</div>
             <div>
-              <strong>2 соуса</strong>
+              <strong>2 напитка</strong>
               <div className="muted">
-                <span className="old">98 ₽</span> 75 ₽
+                <span className="old">198 ₽</span> 149 ₽
               </div>
             </div>
-          </div>
+          </Link>
         </div>
       </section>
-      <div className="categories">
-        <button className={!activeCategory ? "active" : ""} onClick={() => setActiveCategory(undefined)}>
-          Все
-        </button>
-        {categories?.map((category) => (
-          <button
-            key={category.id}
-            className={activeCategory === category.slug ? "active" : ""}
-            onClick={() => setActiveCategory(category.slug)}
-          >
-            {category.name}
-          </button>
-        ))}
-      </div>
+      {/* Категории скрыты по просьбе */}
       <section className="section">
         <h2>{activeCategory ? categories?.find((c) => c.slug === activeCategory)?.name : "Пиццы"}</h2>
         <div className="grid cards">
@@ -106,7 +111,9 @@ function MenuPage() {
             {product.image ? (
               <img className="product-image" src={product.image} alt={product.name} />
             ) : (
-              <div className="product-image">{product.name.slice(0, 1)}</div>
+              <div className="product-image" style={placeholderStyle(product.id)}>
+                {product.name.slice(0, 1)}
+              </div>
             )}
             <span className="badge">новинка</span>
             <h3>{product.name}</h3>
@@ -152,6 +159,19 @@ function ProductPage() {
     }
   });
 
+  const heroPlaceholderStyle = useMemo(() => {
+    const seed = data?.id ?? data?.name ?? "pizza";
+    let hash = 0;
+    const str = String(seed);
+    for (let i = 0; i < str.length; i += 1) {
+      hash = (hash * 31 + str.charCodeAt(i)) % 360;
+    }
+    const hue = hash;
+    return {
+      background: `linear-gradient(135deg, hsl(${hue} 60% 70%), hsl(${(hue + 40) % 360} 65% 55%))`
+    } as React.CSSProperties;
+  }, [data]);
+
   if (isLoading) {
     return <p>Загружаем товар...</p>;
   }
@@ -178,57 +198,69 @@ function ProductPage() {
       <button className="back" onClick={() => navigate(-1)}>
         ← Назад
       </button>
-      <h2>{data.name}</h2>
-      {data.image ? (
-        <img className="product-hero-image" src={data.image} alt={data.name} />
-      ) : null}
-      <p>{data.description}</p>
-
-      <section>
-        <h3>Выберите вариант</h3>
-        <div className="variants">
-          {data.variants.map((variant) => (
-            <label key={variant.id} className={resolvedVariantId === variant.id ? "active" : ""}>
-              <input
-                type="radio"
-                name="variant"
-                checked={resolvedVariantId === variant.id}
-                onChange={() => setSelectedVariantId(variant.id)}
-              />
-              <span>
-                {variant.name} · {variant.size} · {variant.dough} · {variant.base_price} ₽
-              </span>
-            </label>
-          ))}
+      <div className="product-layout">
+        <div className="product-visual">
+          {data.image ? (
+            <img className="product-hero-image" src={data.image} alt={data.name} />
+          ) : (
+            <div className="product-hero-image placeholder-hero" style={heroPlaceholderStyle}>
+              {data.name.slice(0, 1)}
+            </div>
+          )}
         </div>
-      </section>
+        <div className="product-info">
+          <h2>{data.name}</h2>
+          <p className="product-meta">
+            {selectedVariant ? `${selectedVariant.name} · ${selectedVariant.size} · ${selectedVariant.dough}` : "Выберите вариант"}
+          </p>
+          <p className="product-desc">{data.description}</p>
 
-      <section>
-        <h3>Добавки</h3>
-        <div className="toppings">
-          {data.toppings.map((topping) => (
-            <label key={topping.id}>
-              <input
-                type="checkbox"
-                checked={selectedToppings.includes(topping.id)}
-                onChange={() => toggleTopping(topping.id)}
-              />
-              <span>
-                {topping.name} +{topping.price} ₽
-              </span>
-            </label>
-          ))}
-          {data.toppings.length === 0 && <p>Добавок нет.</p>}
+          <section>
+            <h3>Размер и тесто</h3>
+            <div className="variants">
+              {data.variants.map((variant) => (
+                <label key={variant.id} className={`variant-pill ${resolvedVariantId === variant.id ? "active" : ""}`}>
+                  <input
+                    type="radio"
+                    name="variant"
+                    checked={resolvedVariantId === variant.id}
+                    onChange={() => setSelectedVariantId(variant.id)}
+                  />
+                  <span>
+                    {variant.size} · {variant.dough}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h3>Добавить по вкусу</h3>
+            <div className="toppings-grid">
+              {data.toppings.map((topping) => (
+                <label key={topping.id} className={`topping-card ${selectedToppings.includes(topping.id) ? "active" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={selectedToppings.includes(topping.id)}
+                    onChange={() => toggleTopping(topping.id)}
+                  />
+                  <div className="topping-title">{topping.name}</div>
+                  <div className="topping-price">{topping.price} ₽</div>
+                </label>
+              ))}
+              {data.toppings.length === 0 && <p>Добавок нет.</p>}
+            </div>
+          </section>
+
+          <div className="summary">
+            <strong>Итого: {total} ₽</strong>
+            <button disabled={!resolvedVariantId || addMutation.isPending} onClick={handleAddToCart}>
+              {addMutation.isPending ? "Добавляем..." : "В корзину"}
+            </button>
+          </div>
+          {addMutation.isError && <p>Ошибка: {addMutation.error?.message}</p>}
         </div>
-      </section>
-
-      <div className="summary">
-        <strong>Итого: {total} ₽</strong>
-        <button disabled={!resolvedVariantId || addMutation.isPending} onClick={handleAddToCart}>
-          {addMutation.isPending ? "Добавляем..." : "Добавить в корзину"}
-        </button>
       </div>
-      {addMutation.isError && <p>Ошибка: {addMutation.error?.message}</p>}
     </div>
   );
 }
@@ -694,6 +726,12 @@ export default function App() {
   const cartCount = cartData?.items.length ?? 0;
   const isAuthenticated = Boolean(localStorage.getItem("access_token"));
   const navigate = useNavigate();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const categoryParam = params.get("category");
+  const isMenuPage = location.pathname === "/";
+  const activeCategory = isMenuPage ? categoryParam || "pizzas" : null;
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "dark");
 
   const handleLogout = () => {
     localStorage.removeItem("access_token");
@@ -701,25 +739,42 @@ export default function App() {
     navigate("/");
   };
 
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
   return (
     <div className="page">
       <header className="header">
         <div className="brand">
-          <div className="logo">🍕</div>
+          <div className="logo">
+            <img src="/logo.png" alt="Pizza Delivery" />
+          </div>
           <div>
             <h1>Pizza Delivery</h1>
             <p>Теплая пицца за 30 минут</p>
           </div>
         </div>
         <nav className="top-nav">
-          <Link to="/" className="active-link">
+          <Link to="/?category=pizzas" className={activeCategory === "pizzas" ? "active-link" : ""}>
             Пиццы
           </Link>
-          <span>Комбо</span>
-          <span>Закуски</span>
-          <span>Кофе</span>
-          <span>Напитки</span>
-          <span>Десерты</span>
+          <Link to="/?category=combo" className={activeCategory === "combo" ? "active-link" : ""}>
+            Комбо
+          </Link>
+          <Link to="/?category=snacks" className={activeCategory === "snacks" ? "active-link" : ""}>
+            Закуски
+          </Link>
+          <Link to="/?category=coffee" className={activeCategory === "coffee" ? "active-link" : ""}>
+            Кофе
+          </Link>
+          <Link to="/?category=drinks" className={activeCategory === "drinks" ? "active-link" : ""}>
+            Напитки
+          </Link>
+          <Link to="/?category=desserts" className={activeCategory === "desserts" ? "active-link" : ""}>
+            Десерты
+          </Link>
           <Link to="/profile/orders">Мои заказы</Link>
           {!isAuthenticated && <Link to="/login">Вход</Link>}
           {isAuthenticated && (
@@ -727,6 +782,13 @@ export default function App() {
               Выйти
             </button>
           )}
+          <button
+            className="theme-toggle"
+            type="button"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          >
+            {theme === "dark" ? "Светлая тема" : "Тёмная тема"}
+          </button>
           <Link to="/cart" className="cart-pill">
             Корзина · {cartCount}
           </Link>

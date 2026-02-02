@@ -1,4 +1,4 @@
-export type StaffRole = "operator" | "manager" | "admin";
+export type StaffRole = "operator" | "manager" | "courier" | "admin";
 
 export type StaffUser = {
   id: number;
